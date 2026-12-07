@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM aclemons/slackware:current@sha256:0812ebccd3b1aa905b4f2b2d0623cce2491ca91d39175aa7c9eba6af2898c7cd AS base
+FROM aclemons/slackware:current@sha256:3caa885bb499f7b609c7a321f3e69300a67ffca424696c4a48167a14c52e30a0 AS base
 
 RUN export TERSE=0 && \
     sed -i '/^WGETFLAGS/s/"$/ -q"/' /etc/slackpkg/slackpkg.conf && \
