@@ -2,6 +2,7 @@ import os
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
+from fastapi.responses import JSONResponse
 import gitlab
 from aiohttp import ClientSession, ClientTimeout
 from fastapi import FastAPI
@@ -10,7 +11,6 @@ from pyforgejo import AsyncPyforgejoApi
 import sbobot
 from sbobot.codeberg.route import router as codeberg_router
 from sbobot.config import JenkinsConfiguration
-from sbobot.fastapi import ORJSONResponse
 from sbobot.gitlab.route import router as gitlab_router
 from sbobot.healthcheck import healthcheck_router
 from sbobot.parser.codeberg import PayloadParser as CodebergPayloadParser
@@ -63,7 +63,7 @@ def build_uvicorn_app() -> "FastAPI":
             }
 
     app = FastAPI(
-        default_response_class=ORJSONResponse,
+        default_response_class=JSONResponse,
         separate_input_output_schemas=False,
         title="sbo-bot Webhook API",
         description="Handle webhook api calls for events for slackbuilds.org repos.",

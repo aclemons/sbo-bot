@@ -1,6 +1,7 @@
 import os
 from typing import TYPE_CHECKING, Annotated, Any
 
+from fastapi.routing import APIRoute
 import structlog
 from fastapi import APIRouter, Depends, Response, status
 from gitlab.exceptions import GitlabError
@@ -11,7 +12,6 @@ from sbobot.deps import (
     get_gitlab_payload_parser,
     get_jenkins_configuration,
 )
-from sbobot.fastapi import ORJSONRoute
 from sbobot.gitlab.auth import auth
 from sbobot.jenkins import schedule_builds
 from sbobot.permissions import is_command_authorised
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from sbobot.config import JenkinsConfiguration
     from sbobot.parser import PayloadParserProtocol
 
-router = APIRouter(tags=["webhook"], route_class=ORJSONRoute)
+router = APIRouter(tags=["webhook"], route_class=APIRoute)
 
 ALLOWED_COMMENTATORS = (os.environ.get("GITLAB_ADMINS") or "").split(",")
 ALLOWED_CONTRIBUTORS = (os.environ.get("GITLAB_CONTRIBUTORS") or "").split(",")
