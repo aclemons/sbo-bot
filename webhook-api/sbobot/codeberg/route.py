@@ -1,9 +1,9 @@
 import os
 from typing import TYPE_CHECKING, Annotated, Any
 
-from fastapi.routing import APIRoute
 import structlog
 from fastapi import APIRouter, Depends, Response, status
+from fastapi.routing import APIRoute
 from pyforgejo.core.api_error import ApiError as PyforgejoApiError
 
 from sbobot.codeberg.auth import auth

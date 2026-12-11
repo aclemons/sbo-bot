@@ -2,10 +2,10 @@ import os
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
-from fastapi.responses import JSONResponse
 import gitlab
 from aiohttp import ClientSession, ClientTimeout
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from pyforgejo import AsyncPyforgejoApi
 
 import sbobot
