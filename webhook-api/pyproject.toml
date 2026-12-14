@@ -9,7 +9,7 @@ dependencies = [
   "boto3==1.44.20",
   "fastapi==0.165.0",
   "pyforgejo==2.0.7",
-  "python-gitlab==9.0.0",
+  "python-gitlab==9.0.1",
   "structlog==26.1.0",
   "uvicorn[standard]==0.56.0",
   "yarl==1.25.1",
