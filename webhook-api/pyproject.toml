@@ -7,7 +7,7 @@ requires-python = "==3.12.16"
 dependencies = [
   "aiohttp==3.14.5",
   "boto3==1.44.20",
-  "fastapi==0.165.0",
+  "fastapi==0.165.2",
   "pyforgejo==2.0.7",
   "python-gitlab==9.0.1",
   "structlog==26.1.0",
