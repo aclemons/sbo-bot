@@ -47,6 +47,10 @@ locals {
     "wkdjgf534",
   ]
 
+  codeberg_jenkins_alert_users = ["aclemons"]
+  github_jenkins_alert_users   = ["aclemons"]
+  gitlab_jenkins_alert_users   = ["clemonsa"]
+
   gitlab_admins = [
     "Ponce",
     "chris.willing",
@@ -213,10 +217,11 @@ resource "aws_lambda_function" "githubapp_lambda" {
 
   environment {
     variables = {
-      GITHUB_ADMINS       = join(",", local.github_admins)
-      GITHUB_CONTRIBUTORS = join(",", local.github_contributors)
-      WEBHOOK_PATH        = "/"
-      LOG_LEVEL           = "info"
+      GITHUB_ADMINS              = join(",", local.github_admins)
+      GITHUB_CONTRIBUTORS        = join(",", local.github_contributors)
+      GITHUB_JENKINS_ALERT_USERS = join(",", local.github_jenkins_alert_users)
+      WEBHOOK_PATH               = "/"
+      LOG_LEVEL                  = "info"
     }
   }
 
@@ -266,9 +271,11 @@ resource "aws_lambda_function" "webhook_api_lambda" {
 
   environment {
     variables = {
-      CODEBERG_ADMINS       = join(",", local.codeberg_admins)
-      CODEBERG_CONTRIBUTORS = join(",", local.codeberg_contributors)
-      GITLAB_ADMINS         = join(",", local.gitlab_admins)
+      CODEBERG_ADMINS              = join(",", local.codeberg_admins)
+      CODEBERG_CONTRIBUTORS        = join(",", local.codeberg_contributors)
+      CODEBERG_JENKINS_ALERT_USERS = join(",", local.codeberg_jenkins_alert_users)
+      GITLAB_ADMINS                = join(",", local.gitlab_admins)
+      GITLAB_JENKINS_ALERT_USERS   = join(",", local.gitlab_jenkins_alert_users)
     }
   }
 

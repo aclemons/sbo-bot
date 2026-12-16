@@ -165,3 +165,25 @@ export const mockJenkinsSingleCodebergBuild = async ({
 
   return null;
 };
+
+export const mockJenkinsFailure = async ({
+  status,
+}: {
+  status: number;
+}): Promise<null> => {
+  const wiremockEndpoint = 'http://localhost:9100';
+  const mock = new WireMock(wiremockEndpoint);
+
+  const jenkinsRequest: IWireMockRequest = {
+    method: 'POST',
+    endpoint: '/generic-webhook-trigger/invoke',
+  };
+  const jenkinsResponse: IWireMockResponse = {
+    status,
+    headers: { 'Content-Type': 'text/html' },
+    body: '<html><body>Service Unavailable</body></html>',
+  };
+  await mock.register(jenkinsRequest, jenkinsResponse);
+
+  return null;
+};

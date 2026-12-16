@@ -1,9 +1,15 @@
 import {
   buildCommentWebhookPayload,
+  getPostedBodies,
   mockCommentAck,
   mockCommentAckFailure,
+  mockFailureComment,
 } from '../../src/gitlab';
-import { mockJenkinsSingleMrBuild } from '../../src/jenkins';
+import {
+  mockJenkinsFailure,
+  mockJenkinsSingleMrBuild,
+} from '../../src/jenkins';
+import assert from 'assert';
 import supertest from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WireMock } from 'wiremock-captain';
@@ -88,23 +94,60 @@ describe('gitlab webhook', () => {
     });
 
     describe('a single build is requested by normal user', () => {
-      it('ignores the comment', async () => {
-        expect.assertions(1);
+      it('rejects the comment with a thumbs-down', async () => {
+        expect.assertions(3);
 
         const build = 'system/fzf';
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const { payload } = buildCommentWebhookPayload({
+        const { payload, mrId, commentId } = buildCommentWebhookPayload({
           username: 'randomuser',
           build,
         });
+        assert(mrId);
+
+        await mockCommentAck({ mrId, commentId, reaction: 'thumbsdown' });
 
         const res = await supertest('http://localhost:9012')
           .post('/gitlab/webhook')
           .set('x-gitlab-token', '123456')
-
           .send(payload);
 
         expect(res.statusCode).toBe(204);
+
+        const bodies = await getPostedBodies({
+          endpoint: `/api/v4/projects/1309714/merge_requests/${mrId.toString()}/notes/${commentId.toString()}/award_emoji`,
+        });
+        expect(bodies).toHaveLength(1);
+        expect(bodies[0]).toContain('thumbsdown');
+      });
+    });
+
+    describe('jenkins does not respond successfully', () => {
+      it('notifies the alert users', async () => {
+        expect.assertions(5);
+
+        const build = 'system/fzf';
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+        const { payload, mrId } = buildCommentWebhookPayload({
+          username: 'testadmin1',
+          build,
+        });
+
+        await mockJenkinsFailure({ status: 503 });
+        const endpoint = await mockFailureComment({ mrId });
+
+        const res = await supertest('http://localhost:9012')
+          .post('/gitlab/webhook')
+          .set('x-gitlab-token', '123456')
+          .send(payload);
+
+        expect(res.statusCode).toBe(204);
+
+        const bodies = await getPostedBodies({ endpoint });
+        expect(bodies).toHaveLength(1);
+        expect(bodies[0]).toContain('@testalert1 @testalert2');
+        expect(bodies[0]).toContain('HTTP 503');
+        expect(bodies[0]).not.toContain('jenkinssecret');
       });
     });
   });

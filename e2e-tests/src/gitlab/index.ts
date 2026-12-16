@@ -92,16 +92,19 @@ export const mockCommentAck = async ({
   mrId,
   issueId,
   commentId,
+  reaction = 'thumbsup',
 }: {
   issueId?: number | null;
   mrId?: number | null;
   commentId: number;
+  reaction?: string;
 }): Promise<null> => {
   return mockCommentAckWithStatus({
     mrId,
     issueId,
     commentId,
     status: 200,
+    reaction,
   });
 };
 
@@ -127,11 +130,13 @@ const mockCommentAckWithStatus = async ({
   issueId,
   commentId,
   status,
+  reaction = 'thumbsup',
 }: {
   issueId?: number | null;
   mrId?: number | null;
   commentId: number;
   status: number;
+  reaction?: string;
 }): Promise<null> => {
   const wiremockEndpoint = 'http://localhost:9100';
   const mock = new WireMock(wiremockEndpoint);
@@ -141,7 +146,7 @@ const mockCommentAckWithStatus = async ({
       method: 'POST',
       endpoint: `/api/v4/projects/1309714/issues/${issueId.toString()}/notes/${commentId.toString()}/award_emoji`,
       body: {
-        name: 'thumbsup',
+        name: reaction,
       },
     };
   } else {
@@ -150,7 +155,7 @@ const mockCommentAckWithStatus = async ({
       method: 'POST',
       endpoint: `/api/v4/projects/1309714/merge_requests/${mrId.toString()}/notes/${commentId.toString()}/award_emoji`,
       body: {
-        name: 'thumbsup',
+        name: reaction,
       },
     };
   }
@@ -161,4 +166,45 @@ const mockCommentAckWithStatus = async ({
   await mock.register(gitlabRequest, gitlabResponse);
 
   return null;
+};
+
+export const mockFailureComment = async ({
+  mrId,
+  issueId,
+}: {
+  issueId?: number | null;
+  mrId?: number | null;
+}): Promise<string> => {
+  const wiremockEndpoint = 'http://localhost:9100';
+  const mock = new WireMock(wiremockEndpoint);
+
+  let endpoint: string;
+  if (issueId) {
+    endpoint = `/api/v4/projects/1309714/issues/${issueId.toString()}/notes`;
+  } else {
+    assert(mrId);
+    endpoint = `/api/v4/projects/1309714/merge_requests/${mrId.toString()}/notes`;
+  }
+
+  await mock.register(
+    { method: 'POST', endpoint },
+    { status: 201, body: { id: 1, body: '' } },
+  );
+
+  return endpoint;
+};
+
+export const getPostedBodies = async ({
+  endpoint,
+}: {
+  endpoint: string;
+}): Promise<string[]> => {
+  const wiremockEndpoint = 'http://localhost:9100';
+  const mock = new WireMock(wiremockEndpoint);
+
+  const requests = (await mock.getRequestsForAPI('POST', endpoint)) as {
+    request: { body: string };
+  }[];
+
+  return requests.map((r) => r.request.body);
 };

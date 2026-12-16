@@ -2,9 +2,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import pytest
 
-from sbobot.jenkins import schedule_builds
+from sbobot.jenkins import (
+    JenkinsRequestError,
+    build_failure_comment,
+    parse_alert_users,
+    schedule_builds,
+)
 from sbobot.parser import BuildCommand
 
 if TYPE_CHECKING:
@@ -159,3 +165,111 @@ async def test_schedule_builds_propagates_http_client_errors(
         )
 
     on_all_success.assert_not_awaited()
+
+
+def build_failing_json_response(*, status_code: int) -> AsyncMock:
+    response = AsyncMock()
+    response.status = status_code
+    response.json.side_effect = ValueError("not json")
+    return response
+
+
+@pytest.mark.parametrize(
+    ("post_side_effect", "expected_reasons"),
+    [
+        (
+            [
+                build_response(status_code=503, triggered=False),
+                build_response(status_code=200, triggered=True),
+            ],
+            [("i586", "HTTP 503")],
+        ),
+        (
+            [
+                build_failing_json_response(status_code=200),
+                build_failing_json_response(status_code=200),
+            ],
+            [("i586", "invalid response"), ("x86_64", "invalid response")],
+        ),
+        (
+            aiohttp.ClientConnectionError("connection refused"),
+            [("i586", "request failed"), ("x86_64", "request failed")],
+        ),
+        (
+            TimeoutError(),
+            [("i586", "request failed"), ("x86_64", "request failed")],
+        ),
+    ],
+)
+async def test_schedule_builds_reports_jenkins_failures(
+    post_side_effect: object,
+    expected_reasons: list[tuple[str, str]],
+    http_client: AsyncMock,
+    jenkins_configuration: MagicMock,
+    on_all_success: AsyncMock,
+) -> None:
+    command = build_command(["i586", "x86_64"], mr_id=456, issue_id=None)
+    http_client.post.side_effect = post_side_effect
+    on_jenkins_failure = AsyncMock()
+
+    await schedule_builds(
+        command=command,
+        http_client=http_client,
+        jenkins_configuration=jenkins_configuration,
+        id_keys=("gl_mr", "gl_issue"),
+        on_all_success=on_all_success,
+        on_jenkins_failure=on_jenkins_failure,
+    )
+
+    on_all_success.assert_not_awaited()
+    on_jenkins_failure.assert_awaited_once()
+    assert on_jenkins_failure.await_args is not None
+    failures: list[JenkinsRequestError] = on_jenkins_failure.await_args.args[0]
+    assert [(f.arch, f.reason) for f in failures] == expected_reasons
+
+
+async def test_schedule_builds_does_not_report_untriggered_jobs(
+    http_client: AsyncMock,
+    jenkins_configuration: MagicMock,
+    on_all_success: AsyncMock,
+) -> None:
+    command = build_command(["x86_64"], mr_id=456, issue_id=None)
+    http_client.post.side_effect = [build_response(status_code=200, triggered=False)]
+    on_jenkins_failure = AsyncMock()
+
+    await schedule_builds(
+        command=command,
+        http_client=http_client,
+        jenkins_configuration=jenkins_configuration,
+        id_keys=("gl_mr", "gl_issue"),
+        on_all_success=on_all_success,
+        on_jenkins_failure=on_jenkins_failure,
+    )
+
+    on_all_success.assert_not_awaited()
+    on_jenkins_failure.assert_not_awaited()
+
+
+def test_build_failure_comment_mentions_users_without_payload() -> None:
+    body = build_failure_comment(
+        alert_users=["admin1", "admin2"],
+        failures=[JenkinsRequestError(arch="x86_64", reason="HTTP 502")],
+    )
+
+    assert body == (
+        "@admin1 @admin2 Jenkins did not respond successfully when queueing "
+        "the requested build (x86_64: HTTP 502)."
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, []),
+        ("", []),
+        ("admin1", ["admin1"]),
+        (" admin1 , ,admin2,", ["admin1", "admin2"]),
+    ],
+)
+def test_parse_alert_users(value: str | None, expected: list[str]) -> None:
+    assert parse_alert_users(value) == expected

@@ -84,12 +84,15 @@ export const buildCommentWebhookPayload = ({
 
 export const mockCommentAck = async ({
   commentId,
+  reaction = '+1',
 }: {
   commentId: number;
+  reaction?: string;
 }): Promise<null> => {
   return mockCommentAckWithStatus({
     commentId,
     status: 200,
+    reaction,
   });
 };
 
@@ -107,9 +110,11 @@ export const mockCommentAckFailure = async ({
 const mockCommentAckWithStatus = async ({
   commentId,
   status,
+  reaction = '+1',
 }: {
   commentId: number;
   status: number;
+  reaction?: string;
 }): Promise<null> => {
   const wiremockEndpoint = 'http://localhost:9100';
   const mock = new WireMock(wiremockEndpoint);
@@ -118,7 +123,7 @@ const mockCommentAckWithStatus = async ({
     method: 'POST',
     endpoint: `/codeberg.org/api/v1/repos/SlackBuilds.org/slackbuilds/issues/comments/${commentId.toString()}/reactions`,
     body: {
-      content: '+1',
+      content: reaction,
     },
   };
 
@@ -130,4 +135,37 @@ const mockCommentAckWithStatus = async ({
   await mock.register(request, response);
 
   return null;
+};
+
+export const mockFailureComment = async ({
+  index,
+}: {
+  index: number;
+}): Promise<string> => {
+  const wiremockEndpoint = 'http://localhost:9100';
+  const mock = new WireMock(wiremockEndpoint);
+
+  const endpoint = `/codeberg.org/api/v1/repos/SlackBuilds.org/slackbuilds/issues/${index.toString()}/comments`;
+
+  await mock.register(
+    { method: 'POST', endpoint },
+    { status: 201, body: { id: 1, body: '' } },
+  );
+
+  return endpoint;
+};
+
+export const getPostedBodies = async ({
+  endpoint,
+}: {
+  endpoint: string;
+}): Promise<string[]> => {
+  const wiremockEndpoint = 'http://localhost:9100';
+  const mock = new WireMock(wiremockEndpoint);
+
+  const requests = (await mock.getRequestsForAPI('POST', endpoint)) as {
+    request: { body: string };
+  }[];
+
+  return requests.map((r) => r.request.body);
 };

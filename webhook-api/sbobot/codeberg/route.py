@@ -13,7 +13,12 @@ from sbobot.deps import (
     get_codeberg_payload_parser,
     get_jenkins_configuration,
 )
-from sbobot.jenkins import schedule_builds
+from sbobot.jenkins import (
+    JenkinsRequestError,
+    build_failure_comment,
+    parse_alert_users,
+    schedule_builds,
+)
 from sbobot.permissions import is_command_authorised
 
 if TYPE_CHECKING:
@@ -27,6 +32,7 @@ router = APIRouter(tags=["webhook"], route_class=APIRoute)
 
 ALLOWED_COMMENTATORS = (os.environ.get("CODEBERG_ADMINS") or "").split(",")
 ALLOWED_CONTRIBUTORS = (os.environ.get("CODEBERG_CONTRIBUTORS") or "").split(",")
+JENKINS_ALERT_USERS = parse_alert_users(os.environ.get("CODEBERG_JENKINS_ALERT_USERS"))
 
 log = structlog.get_logger()
 
@@ -53,23 +59,18 @@ async def codeberg_webhook(
 
     if command is None:
         log.info("Payload was not a command.")
+
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-    if not is_command_authorised(
-        command=command,
-        allowed_commentators=ALLOWED_COMMENTATORS,
-        allowed_contributors=ALLOWED_CONTRIBUTORS,
-    ):
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-    async def on_all_success() -> None:
+    async def react(content: str) -> bool:
         if "/" not in command.repo:
             log.warning(
-                "Build succeeded but repo name was not owner/repo.",
+                "Cannot react: repo name was not owner/repo.",
                 repo=command.repo,
                 comment_id=command.comment_id,
             )
-            return
+
+            return False
 
         owner, repo = command.repo.split("/", maxsplit=1)
 
@@ -78,18 +79,71 @@ async def codeberg_webhook(
                 owner=owner,
                 repo=repo,
                 id=command.comment_id,
-                content="+1",
+                content=content,
             )
         except PyforgejoApiError as exc:
             log.warning(
-                "Failed to add codeberg thumbs-up reaction.",
+                "Failed to add codeberg reaction.",
                 repo=command.repo,
                 comment_id=command.comment_id,
+                reaction=content,
                 error=str(exc),
             )
+            return False
+
+        return True
+
+    if not is_command_authorised(
+        command=command,
+        allowed_commentators=ALLOWED_COMMENTATORS,
+        allowed_contributors=ALLOWED_CONTRIBUTORS,
+    ):
+        if await react("-1"):
+            log.info("Rejected unauthorised command with a thumbs-down reaction.")
+
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    async def on_all_success() -> None:
+        if await react("+1"):
+            log.info("Confirmed build triggering with a thumbs-up reaction.")
+
+    async def on_jenkins_failure(failures: list[JenkinsRequestError]) -> None:
+        if not JENKINS_ALERT_USERS:
+            log.info("Jenkins request failed but no alert users are set.")
+
             return
 
-        log.info("Confirmed build triggering for codeberg command.")
+        index = command.mr_id if command.mr_id is not None else command.issue_id
+        if "/" not in command.repo or index is None:
+            log.warning(
+                "Jenkins request failed but there is nowhere to post a comment.",
+                repo=command.repo,
+            )
+
+            return
+
+        owner, repo = command.repo.split("/", maxsplit=1)
+
+        try:
+            await codeberg.issue.create_comment(
+                owner=owner,
+                repo=repo,
+                index=index,
+                body=build_failure_comment(
+                    alert_users=JENKINS_ALERT_USERS, failures=failures
+                ),
+            )
+        except PyforgejoApiError as exc:
+            log.warning(
+                "Failed to post codeberg jenkins failure comment.",
+                repo=command.repo,
+                index=index,
+                error=str(exc),
+            )
+
+            return
+
+        log.info("Posted jenkins failure comment.")
 
     await schedule_builds(
         command=command,
@@ -97,6 +151,7 @@ async def codeberg_webhook(
         jenkins_configuration=jenkins_configuration,
         id_keys=("cb_pr", "cb_issue"),
         on_all_success=on_all_success,
+        on_jenkins_failure=on_jenkins_failure,
     )
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
