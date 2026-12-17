@@ -23,7 +23,7 @@ const jsConfig = [
 ];
 
 const tsConfig = tseslint.config({
-  files: ['**/*.ts'],
+  files: ['**/*.ts', '**/*.mts'],
   extends: [
     js.configs.recommended,
     ...tseslint.configs.strictTypeChecked,
