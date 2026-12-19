@@ -4,8 +4,10 @@ locals {
   webhook_api_function_name = "${local.project_name}-webhook-api"
 
   codeberg_admins = [
+    "Ponce",
     "aclemons",
     "chris_willing",
+    "willysr",
   ]
 
   codeberg_contributors = [
