@@ -1,6 +1,6 @@
 # sbo-bot
 
-> Tools for automating for automating SBo submissions.
+> Tools for automating SBo submissions.
 
 ## Github
 
@@ -13,10 +13,15 @@ details.
 
 Currently handles:
 
-- [codeberg](https://codeberg.org/SlackBuildsOrg/slackbuilds) — requests builds
+- [codeberg](https://codeberg.org/SlackBuildsOrg/slackbuilds) - requests builds
   of Codeberg PRs.
-- [gitlab](https://gitlab.com/SlackBuilds.org/slackbuilds) — requests builds of
+- [gitlab](https://gitlab.com/SlackBuilds.org/slackbuilds) - requests builds of
   Gitlab MRs.
+
+## Usage
+
+Both webhooks process comments, allowing admins and some contributors to post
+comments and request builds and sbo-maintainer-tools checks of built packages.
 
 ## Scripts
 
