@@ -34,13 +34,13 @@
     "@trivago/prettier-plugin-sort-imports": "6.0.3",
     "@tsconfig/node-lts": "26.0.1",
     "@types/express": "5.0.6",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.12",
     "globals": "17.15.0",
     "prettier": "3.10.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0"
   },
   "engines": {
-    "node": "24.24.0"
+    "node": "26.15.1"
   }
 }
