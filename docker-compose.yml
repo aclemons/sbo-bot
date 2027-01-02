@@ -5,64 +5,56 @@ services:
     environment:
       - TZ=UTC
     ports:
-      - 4566:4566
+      - 127.0.0.1:4566:4566
   github:
     image: sbobot/bot:github-app-latest
     build:
       context: github
       dockerfile: Dockerfile
     ports:
-      - 9001:8080
-    extra_hosts:
-      - gw:host-gateway
+      - 127.0.0.1:9001:8080
     environment:
       - AWS_ACCESS_KEY_ID=local
       - AWS_DEFAULT_REGION=eu-central-1
-      - AWS_ENDPOINT_URL=http://gw:4566
+      - AWS_ENDPOINT_URL=http://moto:4566
       - AWS_REGION=eu-central-1
       - AWS_SECRET_ACCESS_KEY=secret
       - AWS_SESSION_TOKEN=session
       - GITHUB_ADMINS=testadmin1,testadmin2
       - GITHUB_CONTRIBUTORS=testcontributor1,testcontributor2
-      - GHE_HOST=gw:9100
+      - GHE_HOST=wiremock:8080
       - GHE_PROTOCOL=http
       - WEBHOOK_PATH=/
   github-local-api-gateway:
     image: bref/local-api-gateway:latest@sha256:825021fa792dc93577b627a0f42df36cf2b9d619bfb67b8df1e9c38572307c76
     environment:
-      - TARGET=gw:9001
+      - TARGET=github:8080
     ports:
-      - 9011:8000
-    extra_hosts:
-      - 'gw:host-gateway'
+      - 127.0.0.1:9011:8000
   webhook-api:
     image: sbobot/bot:webhook-api-latest
     build:
       context: webhook-api
       dockerfile: Dockerfile
     ports:
-      - 9002:8080
-    extra_hosts:
-      - gw:host-gateway
+      - 127.0.0.1:9002:8080
     environment:
       - AWS_ACCESS_KEY_ID=local
       - AWS_DEFAULT_REGION=eu-central-1
-      - AWS_ENDPOINT_URL=http://gw:4566
+      - AWS_ENDPOINT_URL=http://moto:4566
       - AWS_REGION=eu-central-1
       - AWS_SECRET_ACCESS_KEY=secret
       - AWS_SESSION_TOKEN=session
       - GITLAB_ADMINS=testadmin1,testadmin2
-      - GITLAB_URL=http://gw:9100
+      - GITLAB_URL=http://wiremock:8080
   webhook-api-local-api-gateway:
     image: bref/local-api-gateway:latest@sha256:825021fa792dc93577b627a0f42df36cf2b9d619bfb67b8df1e9c38572307c76
     environment:
-      - TARGET=gw:9002
+      - TARGET=webhook-api:8080
     ports:
-      - 9012:8000
-    extra_hosts:
-      - gw:host-gateway
+      - 127.0.0.1:9012:8000
   wiremock:
     image: wiremock/wiremock:3.13.2@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
     command: --verbose --global-response-templating
     ports:
-      - 9100:8080
+      - 127.0.0.1:9100:8080
